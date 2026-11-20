@@ -5,12 +5,24 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
-const getOpenAIAPIResponse = async (message) => {
-  const models = [
+const getOpenAIAPIResponse = async (messages, preferredModel = null) => {
+  const defaultModels = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-3.6-flash"
+    "gemini-3.6-flash",
   ];
+
+  const models =
+    preferredModel && defaultModels.includes(preferredModel)
+      ? [preferredModel, ...defaultModels.filter((m) => m !== preferredModel)]
+      : defaultModels;
+
+  const formattedContents = Array.isArray(messages)
+    ? messages.slice(-12).map((msg) => ({
+        role: msg.role === "assistant" ? "model" : "user",
+        parts: [{ text: msg.content }],
+      }))
+    : messages;
 
   let lastError = null;
 
@@ -21,12 +33,12 @@ const getOpenAIAPIResponse = async (message) => {
       // Official SDK method: ai.models.generateContent
       const response = await ai.models.generateContent({
         model: model,
-        contents: message,
+        contents: formattedContents,
       });
 
       if (response && response.text) {
         console.log(`Success with ${model}`);
-        return response.text;
+        return { text: response.text, modelUsed: model };
       }
     } catch (err) {
       console.warn(`Model ${model} failed (${err.message}). Trying next model...`);

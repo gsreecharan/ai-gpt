@@ -3,98 +3,82 @@ import Thread from "../models/Thread.js";
 import getOpenAIAPIResponse from "../utils/openai.js";
 const router = express.Router();
 
-//test
-
-router.post("/test" , async (req, res) => {
-    try{
-        const thread= new Thread({
-            threadId: "abcd",
-            title: "Testing New Thread_2"
-        });
-
-        const response = await thread.save();
-        res.send(response);
-    }catch(err){
-        console.log(err);
-        res.status(500).json({error: "failed to save in db"});
-    }
-});
-
-// Get All Threads
-router.get("/thread" , async(req, res) => {
-    try{
-        const threads = await Thread.find({}).sort({updatedAt: -1});
-        //Descending order of updatedAt..Most recent on top
+router.get("/thread", async (req, res) => {
+    try {
+        const threads = await Thread.find({})
+            .select("threadId title updatedAt")
+            .sort({ updatedAt: -1 });
         return res.json(threads);
-    }catch(err){
+    } catch (err) {
         console.log(err);
-        return res.status(500).json({error: "failed to fetch threads"});
+        return res.status(500).json({ error: "failed to fetch threads" });
     }
 });
 
-router.get("/thread/:threadId" , async(req, res) => {
-    const {threadId} = req.params;
+router.get("/thread/:threadId", async (req, res) => {
+    const { threadId } = req.params;
 
-    try{
-        const thread = await Thread.findOne({threadId});
+    try {
+        const thread = await Thread.findOne({ threadId });
 
-        if(!thread) {
-            return res.status(404).json({error: "Thread not found"});
+        if (!thread) {
+            return res.status(404).json({ error: "Thread not found" });
         }
 
-        return res.json(thread.messages)
-
-    }catch(err){
+        return res.json(thread.messages);
+    } catch (err) {
         console.log(err);
-        return res.status(500).json({error: "Failed to fetch"});
+        return res.status(500).json({ error: "Failed to fetch" });
     }
 });
 
-router.delete("/thread/:threadId", async(req , res) => {
-    const {threadId} = req.params;
-    try{
-        const deletedThread = await Thread.findOneAndDelete({threadId});
-        if(!deletedThread) {
-            return res.status(404).json({error: "Thread not found"});
+router.delete("/thread/:threadId", async (req, res) => {
+    const { threadId } = req.params;
+    try {
+        const deletedThread = await Thread.findOneAndDelete({ threadId });
+        if (!deletedThread) {
+            return res.status(404).json({ error: "Thread not found" });
         }
-        return res.status(200).json({success: "Thread deleted successfully"});
-    }catch(err){
+        return res.status(200).json({ success: "Thread deleted successfully" });
+    } catch (err) {
         console.log(err);
-        res.status(500).json({error: "Failed to delete thread"});
+        return res.status(500).json({ error: "Failed to delete thread" });
     }
 });
 
-router.post("/chat" , async(req, res) => {
-    const {threadId, message} = req.body;
+router.post("/chat", async (req, res) => {
+    const { threadId, message, model } = req.body;
 
-    if(!threadId || !message) {
-        return res.status(400).json({error: "Missing Required Filed"});
+    if (!threadId || !message) {
+        return res.status(400).json({ error: "Missing required fields" });
     }
 
     try {
-        let thread = await Thread.findOne({threadId});
+        let thread = await Thread.findOne({ threadId });
 
-        if(!thread) {
-            //Create a new thread in db
+        if (!thread) {
             thread = new Thread({
                 threadId,
                 title: message.length > 28 ? message.slice(0, 28) + "..." : message,
-                messages: [{role: "user" , content: message}]
+                messages: [{ role: "user", content: message }]
             });
-        }else{
-            thread.messages.push({role: "user" , content: message});
+        } else {
+            thread.messages.push({ role: "user", content: message });
         }
 
-        const assistantReply = await getOpenAIAPIResponse(message);
-        
-        thread.messages.push({role: "assistant" , content:assistantReply});
+            const { text: assistantReply, modelUsed } = await getOpenAIAPIResponse(
+            thread.messages,
+            model
+        );
+
+        thread.messages.push({ role: "assistant", content: assistantReply });
         thread.updatedAt = new Date();
 
         await thread.save();
-        return res.json({reply: assistantReply});
-    }catch(err){
+        return res.json({ reply: assistantReply, modelUsed });
+    } catch (err) {
         console.log(err);
-        res.status(500).json({error: "something went wrong"});
+        return res.status(500).json({ error: "Failed to generate AI response. Please try again." });
     }
 });
 

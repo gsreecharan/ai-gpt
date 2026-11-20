@@ -8,10 +8,15 @@ import mongoose from "mongoose";
 import chatRoutes from "./routes/chat.js"
 
 const app = express();
-const PORT = 8080;
+const PORT = process.env.PORT || 8080;
 
 app.use(express.json());
 app.use(cors());
+
+// Light weight health check for cron-job.org (auto ping)
+app.get("/health", (req, res) => {
+    res.status(200).send("OK");
+});
 
 app.use("/api" , chatRoutes);
 

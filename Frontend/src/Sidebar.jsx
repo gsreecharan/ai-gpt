@@ -2,10 +2,24 @@ import "./Sidebar.css";
 import { useContext, useEffect } from "react";
 import { MyContext } from "./MyContext.jsx";
 import { v1 as uuidv1 } from "uuid";
+import blacklogo from "./assets/blacklogo.png";
 
 function Sidebar() {
-    const { allThreads, setAllThreads, currThreadId, setNewChat, setPrompt, setReply, setCurrThreadId, setPrevChats } = useContext(MyContext);
+        const {
+        allThreads,
+        setAllThreads,
+        currThreadId,
+        setNewChat,
+        setPrompt,
+        setReply,
+        setCurrThreadId,
+        setPrevChats,
+        isSidebarOpen,
+        setIsSidebarOpen,
+    } = useContext(MyContext);
+
     const API_URL = import.meta.env.VITE_BACKEND_URL || "https://ai-gpt-backend.onrender.com";
+
     const getAllThreads = async () => {
         try {
             const response = await fetch(`${API_URL}/api/thread`);
@@ -32,10 +46,12 @@ function Sidebar() {
         setReply(null);
         setCurrThreadId(uuidv1());
         setPrevChats([]);
+        setIsSidebarOpen(false);
     };
 
     const changeThread = async (newThreadId) => {
         setCurrThreadId(newThreadId);
+        setIsSidebarOpen(false);
 
         try {
             const response = await fetch(`${API_URL}/api/thread/${newThreadId}`);
@@ -55,9 +71,8 @@ function Sidebar() {
             const response = await fetch(`${API_URL}/api/thread/${threadId}`, {
                 method: "DELETE",
             });
-            const res = await response.json();
+            await response.json();
 
-            // Updated Threads Re-render
             setAllThreads(prev => prev.filter(thread => thread.threadId !== threadId));
 
             if (threadId === currThreadId) {
@@ -69,42 +84,52 @@ function Sidebar() {
     };
 
     return (
-        <section className="sidebar">
-            {/* new chat button */}
-            <button onClick={createNewChat}>
-                <img src="src/assets/blacklogo.png" alt="gpt logo" className="logo" />
-                <span>
-                    <i className="fa-solid fa-pen-to-square"></i>
-                </span>
-            </button>
+        <>
+            {isSidebarOpen && (
+                <div
+                    className="sidebarOverlay"
+                    onClick={() => setIsSidebarOpen(false)}
+                ></div>
+            )}
 
-            {/* history */}
-            <ul className="history">
-                {
-                    allThreads?.map((thread, idx) => (
-                        <li 
-                            key={idx} 
-                            onClick={() => changeThread(thread.threadId)} 
-                            className={thread.threadId === currThreadId ? "highlighted" : ""}
-                        >
-                            <span>{thread.title}</span>
-                            <i 
-                                className="fa-solid fa-trash"
-                                onClick={(e) => {
-                                    e.stopPropagation(); // Fixed spelling: stopPropagation
-                                    deleteThread(thread.threadId);
-                                }}
-                            ></i>
-                        </li>
-                    ))
-                }
-            </ul>
+            <section className={`sidebar ${isSidebarOpen ? "open" : ""}`}>
+                <button onClick={createNewChat} title="New Chat">
+                    <img src={blacklogo} alt="gpt logo" className="logo" />
+                    <span className="newChatLabel">New Chat</span>
+                    <span>
+                        <i className="fa-solid fa-pen-to-square"></i>
+                    </span>
+                </button>
 
-            {/* sign */}
-            <div className="sign">
-                <p>By G Sree Charan &hearts; </p>
-            </div>
-        </section>
+                {/* history */}
+                <ul className="history">
+                    {
+                        allThreads?.map((thread) => (
+                            <li
+                                key={thread.threadId}
+                                onClick={() => changeThread(thread.threadId)}
+                                className={thread.threadId === currThreadId ? "highlighted" : ""}
+                            >
+                                <span>{thread.title}</span>
+                                <i
+                                    className="fa-solid fa-trash"
+                                    title="Delete chat"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        deleteThread(thread.threadId);
+                                    }}
+                                ></i>
+                            </li>
+                        ))
+                    }
+                </ul>
+
+                {/* sign */}
+                <div className="sign">
+                    <p>By G Sree Charan &hearts; </p>
+                </div>
+            </section>
+        </>
     );
 }
 
