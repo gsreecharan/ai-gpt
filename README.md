@@ -112,10 +112,12 @@ AI GPT/
 - Google Gemini API key
 
 ### 1. Clone the Repository
+
 ```bash
-git clone [https://github.com/gsreecharan/ai-gpt.git](https://github.com/gsreecharan/ai-gpt.git)
+git clone https://github.com/gsreecharan/ai-gpt.git
 cd ai-gpt
 ```
+
 
 ### 2. Backend Setup
 ```bash
